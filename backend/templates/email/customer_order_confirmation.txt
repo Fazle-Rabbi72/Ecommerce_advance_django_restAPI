@@ -1,0 +1,15 @@
+Hi {{ order.full_name }},
+
+Thank you for shopping with AxuraShop! Your payment has been confirmed and your order is now being processed.
+
+Order ID: #{{ order.oid }}
+
+Order Summary:
+{% for item in order_items %}- {{ item.product.title }} ({{ item.vendor.name }}) x {{ item.quantity }} — ${{ item.price }}
+{% endfor %}
+Total Paid: ${{ order.total }}
+
+You can track your order anytime from your AxuraShop account under My Orders.
+
+Best regards,
+AxuraShop Team

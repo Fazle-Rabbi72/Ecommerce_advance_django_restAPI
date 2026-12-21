@@ -2,8 +2,10 @@ from django.shortcuts import render
 from rest_framework.response import Response
 from rest_framework import status
 
-from django.core.mail import send_mail
+from urllib.parse import urlparse
+from django.core.mail import EmailMultiAlternatives
 from django.conf import settings
+from rest_framework.exceptions import NotFound
 
 # Create your views here.
 from userauths.models import User,Profile
@@ -39,32 +41,65 @@ class PasswordRestEmailVerify(generics.RetrieveAPIView):
     throttle_scope = 'password_reset'
 
     def get_object(self):
-        email = self.kwargs['email']
-        user = User.objects.get(email=email)
+        email = self.kwargs['email'].strip()
+        user = User.objects.filter(email__iexact=email).first()
+        if not user:
+            raise NotFound("No account found with this email address.")
 
-        if user:
-            user.otp = generate_numeric_otp()
-            uidb64 = user.pk
-            
-             # Generate a token and include it in the reset link sent via email
-            refresh = RefreshToken.for_user(user)
-            reset_token = str(refresh.access_token)
+        user.otp = generate_numeric_otp()
+        uidb64 = user.pk
 
-            # Store the reset_token in the user model for later verification
-            user.reset_token = reset_token
-            user.save()
+        refresh = RefreshToken.for_user(user)
+        reset_token = str(refresh.access_token)
+        user.save(update_fields=['otp'])
 
-            Link = f"https://multi-ecommerce-frontend.vercel.app/create-new-password?otp={user.otp}&uidb64={uidb64}&reset_token={reset_token}"
-            
+        frontend_url = None
+        origin = self.request.headers.get('Origin') or self.request.headers.get('Referer')
+        if origin:
+            parsed = urlparse(origin)
+            if parsed.netloc:
+                frontend_url = f"{parsed.scheme}://{parsed.netloc}"
+        if not frontend_url:
+            frontend_url = getattr(settings, 'FRONTEND_SITE_URL', 'http://localhost:5173')
+        frontend_url = str(frontend_url).rstrip('/')
 
-           
-            subject = "Password Reset Link"
-            message = f"Click the link to reset your password:\n{Link}"
-            email_from = settings.EMAIL_HOST_USER
-            recipient = [email]
+        reset_link = (
+            f"{frontend_url}/create-new-password"
+            f"?otp={user.otp}&uidb64={uidb64}&reset_token={reset_token}"
+        )
 
-            send_mail(subject, message, email_from, recipient)
-            
+        subject = "Reset Your AxuraShop Password"
+        text_body = (
+            f"Hi {user.full_name or user.username},\n\n"
+            f"We received a request to reset your AxuraShop account password.\n"
+            f"Click the link below to set a new password:\n{reset_link}\n\n"
+            f"If you did not request this, you can safely ignore this email.\n\n"
+            f"— AxuraShop Team"
+        )
+        html_body = (
+            f"<div style='font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;padding:28px;"
+            f"background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;color:#0f172a;'>"
+            f"<h2 style='margin:0 0 12px;color:#4f46e5;font-size:20px;'>AxuraShop Password Reset</h2>"
+            f"<p style='font-size:14px;line-height:1.6;color:#334155;'>Hi <strong>{user.full_name or user.username}</strong>,</p>"
+            f"<p style='font-size:14px;line-height:1.6;color:#334155;'>Click the button below to create a new password for your AxuraShop account:</p>"
+            f"<p style='margin:24px 0;'>"
+            f"<a href='{reset_link}' style='display:inline-block;padding:12px 24px;background:#4f46e5;color:#ffffff;"
+            f"text-decoration:none;border-radius:10px;font-weight:700;font-size:14px;'>Reset My Password</a>"
+            f"</p>"
+            f"<p style='font-size:12px;color:#64748b;word-break:break-all;'>Or copy this link: {reset_link}</p>"
+            f"<hr style='border:none;border-top:1px solid #f1f5f9;margin:20px 0;'/>"
+            f"<p style='font-size:12px;color:#94a3b8;margin:0;'>If you didn't request a password reset, you can safely ignore this email.</p>"
+            f"</div>"
+        )
+
+        msg = EmailMultiAlternatives(
+            subject=subject,
+            body=text_body,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            to=[user.email],
+        )
+        msg.attach_alternative(html_body, "text/html")
+        msg.send(fail_silently=False)
 
         return user
 

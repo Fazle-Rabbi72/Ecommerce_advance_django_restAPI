@@ -607,12 +607,13 @@ class PaymentSuccessView(generics.CreateAPIView):
                     'order': order,
                     'order_items': order_items,
                 }
-                subject = 'Order Placed Successfull'
+                subject = f'Order Confirmed #{order.oid} — AxuraShop'
                 text_body = render_to_string('email/customer_order_confirmation.txt', context)
                 html_body = render_to_string('email/customer_order_confirmation.html', context)
                 msg = EmailMultiAlternatives(
                     subject=subject,
                     body=text_body,
+                    from_email=settings.DEFAULT_FROM_EMAIL,
                     to=[order.email],
                 )
                 msg.attach_alternative(html_body, 'text/html')

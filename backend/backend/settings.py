@@ -63,6 +63,7 @@ INSTALLED_APPS = [
     'vendor',
     
     #third party apps
+    'anymail',
     'rest_framework',
     'rest_framework_simplejwt.token_blacklist',
     'drf_yasg',
@@ -313,13 +314,39 @@ JAZZMIN_SETTINGS = {
 }
 
 
-#Email Settings
+# Email Settings (Brevo HTTP API via django-anymail, Brevo SMTP, or standard SMTP)
+BREVO_API_KEY = (
+    env("BREVO_API_KEY", default="")
+    or env("BRAVO_API_KEY", default="")
+    or env("SENDINBLUE_API_KEY", default="")
+).strip()
 
-EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-EMAIL_HOST = 'smtp.gmail.com'
-EMAIL_USE_TLS = True
-EMAIL_PORT = 587
-EMAIL_HOST_USER = env("EMAIL", default="")
-EMAIL_HOST_PASSWORD = env("EMAIL_PASSWORD", default="")
-DEFAULT_FROM_EMAIL = EMAIL_HOST_USER or "webmaster@localhost"
+EMAIL_HOST_USER = (env("EMAIL_HOST_USER", default="") or env("EMAIL", default="")).strip()
+EMAIL_HOST_PASSWORD = (env("EMAIL_HOST_PASSWORD", default="") or env("EMAIL_PASSWORD", default="")).strip()
+
+_sender_email = (
+    env("DEFAULT_FROM_EMAIL", default="")
+    or env("SENDER_EMAIL", default="")
+    or env("FROM_EMAIL", default="")
+    or env("EMAIL", default="")
+    or EMAIL_HOST_USER
+    or "noreply@axurashop.com"
+).strip()
+_sender_name = env("DEFAULT_FROM_NAME", default="AxuraShop").strip()
+DEFAULT_FROM_EMAIL = (
+    _sender_email if "<" in _sender_email else f"{_sender_name} <{_sender_email}>"
+)
+SERVER_EMAIL = _sender_email
+
+if BREVO_API_KEY:
+    EMAIL_BACKEND = "anymail.backends.brevo.EmailBackend"
+    ANYMAIL = {
+        "BREVO_API_KEY": BREVO_API_KEY,
+    }
+else:
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+    _default_host = "smtp-relay.brevo.com" if EMAIL_HOST_PASSWORD.startswith("xsmtpsib-") else "smtp.gmail.com"
+    EMAIL_HOST = env("EMAIL_HOST", default=_default_host)
+    EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
+    EMAIL_PORT = env.int("EMAIL_PORT", default=587)
 

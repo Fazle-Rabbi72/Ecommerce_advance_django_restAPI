@@ -18,11 +18,11 @@
             border-radius: 8px;
         }
         .header {
-            background: #4CAF50;
-            padding: 15px;
+            background: #4f46e5;
+            padding: 18px;
             text-align: center;
             color: white;
-            border-radius: 6px 6px 0 0;
+            border-radius: 8px 8px 0 0;
         }
         .order-id {
             font-size: 18px;
@@ -88,16 +88,16 @@
             <td>{{ item.product.title }}</td>
             <td>{{ item.vendor.name }}</td>
             <td>{{ item.quantity }}</td>
-            <td>{{ item.price }} tk</td>
+            <td>${{ item.price }}</td>
         </tr>
         {% endfor %}
     </table>
 
-    <p class="total">Total: {{ order.total }} tk</p>
+    <p class="total">Total: ${{ order.total }}</p>
 
     <div class="footer">
-        <p>Thank you for shopping with us!</p>
-        <p>Your Company Name</p>
+        <p>Thank you for shopping with AxuraShop!</p>
+        <p><strong>AxuraShop</strong> — Multi-Vendor Marketplace</p>
     </div>
 </div>
 
