@@ -1192,6 +1192,7 @@ class AIChatAPIView(generics.GenericAPIView):
     def post(self, request, *args, **kwargs):
         user_message = request.data.get("message", "").strip()
         history = request.data.get("history", [])
+        user_id = request.data.get("user_id")
 
         if not user_message:
             return Response(
@@ -1199,8 +1200,21 @@ class AIChatAPIView(generics.GenericAPIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
+        resolved_user = None
+        if getattr(request, "user", None) and request.user.is_authenticated:
+            resolved_user = request.user
+        elif user_id not in (None, "", "null", "undefined"):
+            try:
+                resolved_user = User.objects.filter(id=int(user_id)).first()
+            except (ValueError, TypeError):
+                resolved_user = None
+
         try:
-            result = ai_service.generate_response(user_message, conversation_history=history)
+            result = ai_service.generate_response(
+                user_message,
+                conversation_history=history,
+                user=resolved_user,
+            )
             return Response({
                 "status": "success",
                 "reply": result.get("reply", ""),

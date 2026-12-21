@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import apiInstance from "../../utils/axios";
 import ImageWithFallback from "./ImageWithFallback";
 import UserData from "../plugin/UserData";
+import { useAuthStore } from "../../store/auth";
 import {
   Bot,
   Send,
@@ -19,9 +20,10 @@ import {
   RotateCcw,
 } from "lucide-react";
 
+const ORDER_TRACK_PROMPT = "📦 Track my latest order status";
+
 const ROLE_PROMPTS = {
   customer: [
-    "📦 Track my latest order status",
     "🔥 Best deals & top discounts today",
     "👟 Best running shoes with good cushion",
     "🔄 How do I request a return or refund?",
@@ -52,12 +54,46 @@ const INITIAL_GREETINGS = {
 const MAX_CHAR_LIMIT = 500;
 
 const AIChatWidget = () => {
-  const userData = UserData();
+  const location = useLocation();
+  const authUser = useAuthStore((state) => state.allUserData);
+  const cookieUser = UserData();
+  const userData = authUser || cookieUser;
+  const userId = userData?.user_id || null;
+
   const currentRole = useMemo(() => {
     if (userData?.is_superuser) return "admin";
-    if (userData?.is_vendor) return "vendor";
+    if (userData?.is_vendor || Number(userData?.vendor_id) > 0) return "vendor";
     return "customer";
   }, [userData]);
+
+  const [hasOrders, setHasOrders] = useState(false);
+
+  // Only show "Track my latest order status" chip if customer actually has at least one product order
+  useEffect(() => {
+    if (!userId || currentRole !== "customer") {
+      setHasOrders(false);
+      return;
+    }
+
+    let isMounted = true;
+    apiInstance
+      .get(`customer/orders/${userId}/`)
+      .then((res) => {
+        if (!isMounted) return;
+        const list = Array.isArray(res.data) ? res.data : [];
+        const hasValidOrder = list.some(
+          (order) => !Array.isArray(order?.orderitem) || order.orderitem.length > 0
+        );
+        setHasOrders(list.length > 0 && hasValidOrder);
+      })
+      .catch(() => {
+        if (isMounted) setHasOrders(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [userId, currentRole, location.pathname]);
 
   const storageKey = `axura_ai_chat_${currentRole}`;
 
@@ -179,6 +215,7 @@ const AIChatWidget = () => {
       const res = await apiInstance.post("ai/chat/", {
         message: text,
         history: historyPayload,
+        user_id: userId,
       });
 
       if (res.data?.reply) {
@@ -249,7 +286,14 @@ const AIChatWidget = () => {
     }
   };
 
-  const starterChips = ROLE_PROMPTS[currentRole] || ROLE_PROMPTS.customer;
+  const starterChips = useMemo(() => {
+    if (currentRole !== "customer") {
+      return ROLE_PROMPTS[currentRole] || ROLE_PROMPTS.customer;
+    }
+    return hasOrders
+      ? [ORDER_TRACK_PROMPT, ...ROLE_PROMPTS.customer]
+      : ROLE_PROMPTS.customer;
+  }, [currentRole, hasOrders]);
 
   return (
     <>
