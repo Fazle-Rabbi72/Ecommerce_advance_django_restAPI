@@ -7,7 +7,7 @@ from django.core.mail import EmailMultiAlternatives
 from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
-from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import NotFound, APIException
 from rest_framework.parsers import JSONParser, FormParser, MultiPartParser
 from rest_framework.views import APIView
 
@@ -102,7 +102,22 @@ def _send_password_reset_email(request, raw_email: str):
         to=[user.email],
     )
     msg.attach_alternative(html_body, "text/html")
-    msg.send(fail_silently=False)
+    try:
+        msg.send(fail_silently=False)
+    except Exception as exc:
+        err_str = str(exc)
+        print("Password reset email dispatch error:", err_str)
+        if "transactional.email" in err_str or "permission_denied" in err_str:
+            detail_msg = "Email service API key does not have 'Transactional emails' permission enabled in Brevo."
+        elif "unrecognised IP" in err_str or "unauthorized IP" in err_str.lower():
+            detail_msg = "Brevo blocked the server IP. Disable IP restriction in Brevo -> Security -> Authorized IPs."
+        elif "sender" in err_str.lower() and ("invalid" in err_str.lower() or "not valid" in err_str.lower()):
+            detail_msg = "Sender email is not verified in Brevo -> Senders & IP -> Senders."
+        else:
+            detail_msg = "Email service could not send the reset link right now. Please check Brevo API configuration."
+        err = APIException(detail={"message": detail_msg})
+        err.status_code = status.HTTP_502_BAD_GATEWAY
+        raise err
     return user
 
 
