@@ -108,7 +108,7 @@ STORE_POLICIES_AND_INFO = [
         "title": "Shipping and Delivery Policy",
         "summary": "Inside Dhaka: 24-48 hours (৳60). Outside Dhaka: 2-4 business days (৳120). Nationwide across all 64 districts.",
         "text": (
-            "LuxeStore Shipping and Delivery Policy. "
+            "AxuraShop Shipping and Delivery Policy. "
             "Delivery Time: Inside Dhaka delivery takes 24 to 48 hours. Outside Dhaka across all 64 districts of Bangladesh delivery takes 2 to 4 business days. "
             "Delivery Fees: Inside Dhaka standard shipping charge is ৳60 BDT. Outside Dhaka nationwide shipping charge is ৳120 BDT. "
             "Free Shipping: Available on special promotional campaigns or orders over ৳5000. "
@@ -123,7 +123,7 @@ STORE_POLICIES_AND_INFO = [
         "title": "Payment Policy and Methods",
         "summary": "Cash on Delivery (COD), bKash, Nagad, Rocket, Credit/Debit Cards via 256-bit SSL encrypted checkout.",
         "text": (
-            "LuxeStore Payment Policy and Accepted Payment Methods. "
+            "AxuraShop Payment Policy and Accepted Payment Methods. "
             "Cash on Delivery (COD): Available nationwide across all cities and districts. Pay cash when package arrives at your doorstep. "
             "Mobile Banking: bKash, Nagad, Rocket instant secure payments. "
             "Cards & Net Banking: Visa, MasterCard, American Express credit and debit cards processed through secure SSLCommerz gateway. "
@@ -138,7 +138,7 @@ STORE_POLICIES_AND_INFO = [
         "title": "7-Day Return, Replacement and Refund Policy",
         "summary": "7-Day hassle-free return/exchange guarantee for defective, damaged or mismatched items. Full refund in 3-5 business days.",
         "text": (
-            "LuxeStore 7-Day Hassle-Free Return, Replacement, and Refund Policy. "
+            "AxuraShop 7-Day Hassle-Free Return, Replacement, and Refund Policy. "
             "Return Window: Customers have a full 7 calendar days from the date of delivery to request an exchange, replacement, or full refund. "
             "Eligibility Conditions: Product is damaged during shipping, factory defective, wrong size or color, or does not match online product description. Item should retain original packaging and invoice. "
             "Refund Processing: Full refund is credited directly to customer's original payment method (bKash, Nagad, or Bank Account) within 3 to 5 business days after pickup inspection. "
@@ -153,7 +153,7 @@ STORE_POLICIES_AND_INFO = [
         "title": "100% Authenticity and Official Brand Warranty Policy",
         "summary": "100% original and verified authentic goods. 1 to 2 Years official warranty on electronics, gadgets and watches.",
         "text": (
-            "LuxeStore Authenticity and Brand Warranty Policy. "
+            "AxuraShop Authenticity and Brand Warranty Policy. "
             "Authenticity Guarantee: 100% genuine and authentic products sourced directly from verified official vendors, manufacturers, and authorized brand distributors. Counterfeit or replica items are strictly banned. "
             "Official Warranty: All smart tech, audio gadgets, headphones, smartwatches, and electronics come with 1 to 2 Years official brand warranty. "
             "Claim Process: Hassle-free warranty servicing supported directly via LuxeStore customer care or official brand service centers nationwide."
@@ -167,8 +167,8 @@ STORE_POLICIES_AND_INFO = [
         "title": "Vendor Onboarding, Shop Registration and Commission Policy",
         "summary": "Flat 0.1% platform commission (vendor keeps 99.9%). Fast payouts via Bank/bKash in 24-48 hrs. Register via Vendor Portal.",
         "text": (
-            "LuxeStore Vendor Onboarding and Commission Policy. "
-            "Platform Commission: LuxeStore features an industry-disrupting lowest commission rate of only 0.1% platform fee. Vendors and merchants retain 99.9% of their sales revenue! "
+            "AxuraShop Vendor Onboarding and Commission Policy. "
+            "Platform Commission: AxuraShop features an industry-disrupting lowest commission rate of only 0.1% platform fee. Vendors and merchants retain 99.9% of their sales revenue! "
             "Vendor Registration: Any legitimate business, artisan, or authorized brand distributor can apply to become a seller via the Vendor Portal (/vendor/register). Quick verification within 24 hours upon submitting Trade License or NID. "
             "Payouts & Settlements: Automated and fast payout requests directly to Vendor's Bank Account, bKash, or Nagad within 24 to 48 hours. "
             "Vendor Benefits: Dedicated vendor management dashboard, live inventory tracking, real-time sales reports, and direct order processing."
@@ -179,10 +179,10 @@ STORE_POLICIES_AND_INFO = [
         "id": "store_info_main",
         "doc_type": "store_info",
         "policy_key": "store_info",
-        "title": "About LuxeStore Multi-Vendor Marketplace",
+        "title": "About AxuraShop Multi-Vendor Marketplace",
         "summary": "Bangladesh's premier luxury & tech multi-vendor marketplace with verified vendors, top brands, and escrow protection.",
         "text": (
-            "About LuxeStore Multi-Vendor E-Commerce Marketplace. "
+            "About AxuraShop Multi-Vendor E-Commerce Marketplace. "
             "LuxeStore is Bangladesh's premier curated multi-vendor shopping platform combining luxury lifestyle, smart technology, audio gear, premium footwear, and timepieces. "
             "Marketplace Model: Connects verified top merchants and global brands directly with consumers, ensuring authentic products at competitive prices with escrow customer security. "
             "Admin & Quality Standards: Platform admin enforces strict authenticity checks, verified seller onboarding, 0.1% seller commission, and dedicated 24/7 customer care support. "
@@ -309,9 +309,11 @@ class VectorStore:
         image_url = ""
         if product.image:
             try:
-                image_url = product.image.url
+                from store.serializers import _clean_image_url
+                image_url = _clean_image_url(product.image.url)
             except Exception:
-                image_url = str(product.image)
+                from store.serializers import _clean_image_url
+                image_url = _clean_image_url(str(product.image))
 
         return {
             "id": product.id,
@@ -353,9 +355,11 @@ class VectorStore:
         image_url = ""
         if getattr(vendor, 'image', None):
             try:
-                image_url = vendor.image.url
+                from store.serializers import _clean_image_url
+                image_url = _clean_image_url(vendor.image.url)
             except Exception:
-                image_url = str(vendor.image)
+                from store.serializers import _clean_image_url
+                image_url = _clean_image_url(str(vendor.image))
 
         return {
             "id": f"vendor_{vendor.id}",

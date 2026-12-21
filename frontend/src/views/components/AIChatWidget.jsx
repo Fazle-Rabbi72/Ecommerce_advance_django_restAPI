@@ -5,7 +5,6 @@ import ImageWithFallback from "./ImageWithFallback";
 import UserData from "../plugin/UserData";
 import {
   Bot,
-  Sparkles,
   Send,
   X,
   RefreshCw,
@@ -272,11 +271,10 @@ const AIChatWidget = () => {
               <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-400" />
             </span>
 
-            <Bot className="w-6 h-6 md:w-5 md:h-5 text-white group-hover:rotate-12 transition-transform" />
+            <Bot className="w-6 h-6 md:w-5 md:h-5 md:ml-2 text-white group-hover:rotate-12 transition-transform" />
             <span className="hidden md:inline text-xs font-bold tracking-wide ml-2">
               AI Assistant
             </span>
-            <Sparkles className="hidden md:inline w-3.5 h-3.5 text-amber-300 animate-pulse ml-1" />
 
             {unreadCount > 0 && (
               <span className="absolute -top-1.5 -right-1.5 px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-bold shadow-md animate-bounce">

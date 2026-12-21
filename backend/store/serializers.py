@@ -1,12 +1,40 @@
+from urllib.parse import unquote
 from rest_framework import serializers
 from store.models import Category,Product,Color,Size,Gallery,Specification,ProductFaq,Review,Wishlist,Cart,CartOrder,CartOrderItem,Coupon,Notification,UpcomingProduct
 from vendor.models import Vendor
 from userauths.serializer import ProfileSerializer
+
+
 def _clean_image_url(url):
-    if url and isinstance(url, str) and 'media/http' in url:
-        idx = url.find('media/http')
-        return url[idx + 6:]
+    if not url or not isinstance(url, str):
+        return url
+    decoded = unquote(url)
+    if 'media/http://' in decoded or 'media/https://' in decoded:
+        idx = decoded.find('media/http')
+        return decoded[idx + 6:]
+    if 'media/http:/' in decoded:
+        idx = decoded.find('media/http:/')
+        return 'http://' + decoded[idx + 12:].lstrip('/')
+    if 'media/https:/' in decoded:
+        idx = decoded.find('media/https:/')
+        return 'https://' + decoded[idx + 13:].lstrip('/')
+    if decoded.startswith(('http://', 'https://')) and ('%3F' in url or '%26' in url or '%3D' in url or '%3f' in url or '%26' in url or '%3d' in url):
+        return decoded
     return url
+
+
+def _clean_nested_images(data):
+    if isinstance(data, dict):
+        for key, value in data.items():
+            if key in ('image', 'product_image', 'vendor_image') and isinstance(value, str):
+                data[key] = _clean_image_url(value)
+            elif isinstance(value, (dict, list)):
+                _clean_nested_images(value)
+    elif isinstance(data, list):
+        for item in data:
+            if isinstance(item, (dict, list)):
+                _clean_nested_images(item)
+    return data
 
 class CategorySerializer(serializers.ModelSerializer):
     class Meta:
@@ -85,6 +113,9 @@ class WishlistSerializer(serializers.ModelSerializer):
         else:
             self.Meta.depth=3
 
+    def to_representation(self, instance):
+        return _clean_nested_images(super().to_representation(instance))
+
 class CartSerializer(serializers.ModelSerializer):    
     class Meta:
         model=Cart
@@ -97,6 +128,9 @@ class CartSerializer(serializers.ModelSerializer):
             self.Meta.depth=0
         else:
             self.Meta.depth=3
+
+    def to_representation(self, instance):
+        return _clean_nested_images(super().to_representation(instance))
             
 
 
@@ -192,12 +226,7 @@ class ProductSerializer(serializers.ModelSerializer):
             self.Meta.depth = 1
 
     def to_representation(self, instance):
-        data = super().to_representation(instance)
-        if 'image' in data:
-            data['image'] = _clean_image_url(data['image'])
-        if 'category' in data and isinstance(data['category'], dict) and 'image' in data['category']:
-            data['category']['image'] = _clean_image_url(data['category']['image'])
-        return data
+        return _clean_nested_images(super().to_representation(instance))
 
 class VendorSerializer(serializers.ModelSerializer):
     class Meta:
@@ -211,6 +240,9 @@ class VendorSerializer(serializers.ModelSerializer):
             self.Meta.depth = 0
         else:
             self.Meta.depth = 1
+
+    def to_representation(self, instance):
+        return _clean_nested_images(super().to_representation(instance))
 
 
 class SummarySerializer(serializers.Serializer):
@@ -252,4 +284,4 @@ class UpcomingProductSerializer(serializers.ModelSerializer):
         data = super().to_representation(instance)
         if 'image' in data:
             data['image'] = _clean_image_url(data['image'])
-        return data
+        return data

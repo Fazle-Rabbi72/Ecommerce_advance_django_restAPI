@@ -16,9 +16,18 @@ const ImageWithFallback = ({
     "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&auto=format&fit=crop&q=80";
 
   let effectiveSrc = src;
-  if (typeof effectiveSrc === "string" && effectiveSrc.includes("media/http")) {
-    const idx = effectiveSrc.indexOf("media/http");
-    effectiveSrc = effectiveSrc.substring(idx + 6);
+  if (typeof effectiveSrc === "string") {
+    if (effectiveSrc.includes("media/http")) {
+      const idx = effectiveSrc.indexOf("media/http");
+      effectiveSrc = effectiveSrc.substring(idx + 6);
+    }
+    if (effectiveSrc.startsWith("http") && /%3F|%26|%3D/i.test(effectiveSrc)) {
+      try {
+        effectiveSrc = decodeURIComponent(effectiveSrc);
+      } catch {
+        // keep effectiveSrc as-is if malformed
+      }
+    }
   }
 
   const isContain = className.includes("object-contain") || imgClassName.includes("object-contain");
