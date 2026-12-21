@@ -14,13 +14,14 @@ const ForgotPassword = () => {
 
     setLoading(true);
     try {
-      await apiInstance.get(
-        `user/password-reset/${encodeURIComponent(email.trim())}/`
-      );
+      await apiInstance.post("user/password-reset/", {
+        email: email.trim(),
+        frontend_url: window.location.origin,
+      });
       Swal.fire({
         icon: "success",
         title: "Reset Link Sent",
-        text: "If an account exists with this email, you will receive password reset instructions.",
+        text: "Password reset instructions have been sent to your email inbox.",
         confirmButtonColor: "#4f46e5",
       });
       setEmail("");

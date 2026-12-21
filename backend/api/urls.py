@@ -10,8 +10,10 @@ urlpatterns =[
     path('user/token/',userauths_views.MyTokenObtainPairView.as_view()),
     path('user/token/refresh/',TokenRefreshView.as_view()),
     path('user/register/',userauths_views.RegisterView.as_view()),
-    path('user/password-reset/<email>/',userauths_views.PasswordRestEmailVerify.as_view()),
+    path('user/password-reset/',userauths_views.PasswordRestEmailVerify.as_view()),
+    path('user/password-reset/<path:email>/',userauths_views.PasswordRestEmailVerify.as_view()),
     path('user/password-change/',userauths_views.PasswordChangeView.as_view(), name='password_change'),
+    path('user/account-password-change/',userauths_views.AccountPasswordUpdateView.as_view(), name='account_password_change'),
     path('user/profile/<user_id>/',userauths_views.ProfileView.as_view()),
     
     #Store Endpoints

@@ -20,6 +20,11 @@ import {
   CheckCircle,
   Truck,
   AlertCircle,
+  Lock,
+  KeyRound,
+  Eye,
+  EyeOff,
+  Send,
 } from "lucide-react";
 import { Button, Input, StatusChip } from "../components/ui";
 
@@ -38,6 +43,16 @@ const Account = () => {
   const [errors, setErrors] = useState({});
   const [saveSuccess, setSaveSuccess] = useState(false);
 
+  // Password & Account Security State
+  const [passwordForm, setPasswordForm] = useState({
+    current_password: "",
+    new_password: "",
+    confirm_password: "",
+  });
+  const [showPasswords, setShowPasswords] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [sendingResetEmail, setSendingResetEmail] = useState(false);
+
   const user_data = UserData();
 
   useEffect(() => {
@@ -53,6 +68,7 @@ const Account = () => {
             ...res.data,
             full_name: res.data.full_name || user_data.full_name || "",
             email: res.data.user?.email || res.data.email || user_data.email || "",
+            phone: res.data.user?.phone || res.data.phone || "",
           }));
         }
       })
@@ -139,6 +155,71 @@ const Account = () => {
       setSaveSuccess(true);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handlePasswordInputChange = (e) => {
+    const { name, value } = e.target;
+    setPasswordForm((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleUpdatePassword = async (e) => {
+    e.preventDefault();
+    if (!passwordForm.current_password || !passwordForm.new_password) {
+      showToast.error("Please enter your current and new password.");
+      return;
+    }
+    if (passwordForm.new_password.length < 8) {
+      showToast.error("New password must be at least 8 characters long.");
+      return;
+    }
+    if (passwordForm.new_password !== passwordForm.confirm_password) {
+      showToast.error("New password and confirm password do not match.");
+      return;
+    }
+
+    setChangingPassword(true);
+    try {
+      const res = await apiInstance.post("user/account-password-change/", passwordForm);
+      showToast.success(res.data?.message || "Password updated successfully!");
+      setPasswordForm({
+        current_password: "",
+        new_password: "",
+        confirm_password: "",
+      });
+    } catch (err) {
+      const msg =
+        err.response?.data?.message ||
+        err.response?.data?.detail ||
+        "Could not update password. Please check your current password.";
+      showToast.error(msg);
+    } finally {
+      setChangingPassword(false);
+    }
+  };
+
+  const handleSendResetEmailFromProfile = async () => {
+    const targetEmail = (profile.email || user_data?.email || "").trim();
+    if (!targetEmail) {
+      showToast.error("Account email not found.");
+      return;
+    }
+
+    setSendingResetEmail(true);
+    try {
+      await apiInstance.post("user/password-reset/", {
+        email: targetEmail,
+        frontend_url: window.location.origin,
+      });
+      showToast.success(`Password reset link sent to ${targetEmail}!`);
+    } catch (err) {
+      const msg =
+        err.response?.data?.message ||
+        err.response?.data?.detail ||
+        "Failed to send password reset email.";
+      showToast.error(msg);
+    } finally {
+      setSendingResetEmail(false);
     }
   };
 
@@ -336,6 +417,95 @@ const Account = () => {
                   className="min-h-[44px] px-6"
                 >
                   <Save className="w-4 h-4 mr-2" /> Save Preferences
+                </Button>
+              </div>
+            </form>
+          </div>
+
+          {/* Password & Account Security Section */}
+          <div className="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 shadow-xs space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                  <KeyRound className="w-5 h-5 text-indigo-600" />
+                  Password & Account Security
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Update your password directly or send a password reset link to your email.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleSendResetEmailFromProfile}
+                disabled={sendingResetEmail}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 disabled:opacity-60 text-indigo-700 text-xs font-semibold transition-colors min-h-[40px] w-fit cursor-pointer"
+              >
+                <Send className="w-3.5 h-3.5" />
+                {sendingResetEmail ? "Sending Reset Link..." : "Send Reset Link to Email"}
+              </button>
+            </div>
+
+            <form onSubmit={handleUpdatePassword} className="space-y-5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <Input
+                  label="Current Password"
+                  name="current_password"
+                  type={showPasswords ? "text" : "password"}
+                  value={passwordForm.current_password}
+                  onChange={handlePasswordInputChange}
+                  placeholder="Enter current password"
+                  autoComplete="current-password"
+                  required
+                />
+
+                <Input
+                  label="New Password"
+                  name="new_password"
+                  type={showPasswords ? "text" : "password"}
+                  value={passwordForm.new_password}
+                  onChange={handlePasswordInputChange}
+                  placeholder="Min. 8 characters"
+                  autoComplete="new-password"
+                  required
+                />
+
+                <Input
+                  label="Confirm New Password"
+                  name="confirm_password"
+                  type={showPasswords ? "text" : "password"}
+                  value={passwordForm.confirm_password}
+                  onChange={handlePasswordInputChange}
+                  placeholder="Re-enter new password"
+                  autoComplete="new-password"
+                  required
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowPasswords((prev) => !prev)}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
+                >
+                  {showPasswords ? (
+                    <>
+                      <EyeOff className="w-4 h-4" /> Hide Passwords
+                    </>
+                  ) : (
+                    <>
+                      <Eye className="w-4 h-4" /> Show Passwords
+                    </>
+                  )}
+                </button>
+
+                <Button
+                  type="submit"
+                  variant="primary"
+                  loading={changingPassword}
+                  className="min-h-[44px] px-6"
+                >
+                  <Lock className="w-4 h-4 mr-2" /> Update Password
                 </Button>
               </div>
             </form>
