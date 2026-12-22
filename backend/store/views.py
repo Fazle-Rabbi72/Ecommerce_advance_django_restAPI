@@ -512,8 +512,24 @@ class StripeCheckoutView(generics.CreateAPIView):
         order_oid = self.kwargs.get('order_oid')
         order = CartOrder.objects.filter(oid=order_oid).first()
         
+        wants_json = 'application/json' in (request.headers.get('Accept') or '')
+
+        def fail(message, code=status.HTTP_400_BAD_REQUEST):
+            return Response({'message': message, 'error': message}, status=code)
+
         if not order:
             return Response({'message':'Order Not Found'}, status=status.HTTP_404_NOT_FOUND)
+
+        if order.payment_status == 'paid':
+            return fail('This order is already paid.')
+
+        if not settings.STRIPE_SECRET_KEY:
+            return fail('Stripe is not configured on the server (STRIPE_SECRET_KEY is missing).', status.HTTP_500_INTERNAL_SERVER_ERROR)
+        stripe.api_key = settings.STRIPE_SECRET_KEY
+
+        amount_cents = int(Decimal(order.total) * 100)
+        if amount_cents < 50:
+            return fail('Order total must be at least $0.50 to pay with Stripe.')
 
         # Dynamic frontend URL determination:
         # Priority: 1) explicit form/query param, 2) Origin/Referer header, 3) FRONTEND_SITE_URL in settings, 4) fallback to http://localhost:3000
@@ -532,16 +548,16 @@ class StripeCheckoutView(generics.CreateAPIView):
 
         try:
             checkout_session = stripe.checkout.Session.create(
-                customer_email=order.email,
+                customer_email=order.email or None,
                 payment_method_types=['card'],
                 line_items=[
                     {
                         'price_data': {
                             'currency': 'usd',
                             'product_data': {
-                                'name': order.full_name,
+                                'name': order.full_name or order.email or f'AxuraShop Order {order.oid}',
                             },
-                            'unit_amount': int(order.total * 100),
+                            'unit_amount': amount_cents,
                         },
                         'quantity': 1,
                     },
@@ -554,9 +570,12 @@ class StripeCheckoutView(generics.CreateAPIView):
             order.stripe_session_id = checkout_session.id
             order.save()
             
+            if wants_json:
+                return Response({'url': checkout_session.url, 'session_id': checkout_session.id}, status=status.HTTP_200_OK)
             return redirect(checkout_session.url)
-        except stripe.error.StripeError as e:
-            return Response({"error": f"Something went wrong while creating checkout session: {str(e)}"}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            print('Stripe checkout error:', e)
+            return fail(f'Could not start Stripe checkout: {str(e)}')
 
 
 class PaymentSuccessView(generics.CreateAPIView):
@@ -581,6 +600,10 @@ class PaymentSuccessView(generics.CreateAPIView):
         verified_paid = False
 
         if session_id and session_id != 'null' and session_id != 'None':
+            # Only accept the Stripe session that was created for THIS order
+            if order.stripe_session_id and session_id != order.stripe_session_id:
+                return Response({'message': 'Payment Pending Verification', 'order_status': order.payment_status}, status=status.HTTP_200_OK)
+            stripe.api_key = settings.STRIPE_SECRET_KEY
             try:
                 session = stripe.checkout.Session.retrieve(session_id)
                 if session.payment_status == 'paid' or getattr(session, 'status', None) == 'complete':

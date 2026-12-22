@@ -73,6 +73,7 @@ const PaymentSuccess = () => {
     status === "Payment Successfull" ||
     status === "Payment Successful" ||
     status === "Already Paid";
+  const isUnpaid = status !== "Verifying" && !isSuccess;
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
@@ -165,7 +166,7 @@ const PaymentSuccess = () => {
       )}
 
       {/* Unpaid / Failed State */}
-      {status === "Your Invoice is Unpaid" && (
+      {isUnpaid && (
         <div className="bg-white rounded-3xl border border-slate-200/80 p-8 sm:p-12 text-center shadow-lg space-y-6">
           <div className="w-20 h-20 rounded-full bg-rose-50 text-rose-500 flex items-center justify-center mx-auto">
             <AlertCircle className="w-12 h-12" />

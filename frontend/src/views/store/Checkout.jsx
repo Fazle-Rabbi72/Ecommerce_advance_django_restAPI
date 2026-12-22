@@ -2,7 +2,6 @@ import React, { useEffect, useState, useCallback } from "react";
 import apiInstance from "../../utils/axios";
 import { useParams } from "react-router-dom";
 import { showToast } from "../../utils/toast";
-import { SERVER_URL } from "../../utils/constants";
 import { SummarySkeleton } from "../components/Skeleton";
 import {
   CreditCard,
@@ -80,20 +79,29 @@ const Checkout = () => {
     }
   };
 
-  const handlePayWithStripe = (e) => {
+  const handlePayWithStripe = async () => {
+    if (paymentLoading) return;
     setPaymentLoading(true);
-    // Submit the parent form containing the action
-    const form = e.currentTarget.closest("form");
-    if (form) {
-      form.submit();
+    try {
+      const res = await apiInstance.post(
+        `stripe-checkout/${order?.oid || order_oid}/`,
+        { frontend_url: window.location.origin }
+      );
+      if (res.data?.url) {
+        window.location.href = res.data.url;
+        return;
+      }
+      showToast.error("Could not start payment. Please try again.");
+    } catch (err) {
+      console.error("Stripe checkout error:", err);
+      showToast.error(
+        err.response?.data?.message ||
+          err.response?.data?.error ||
+          "Could not start payment. Please try again."
+      );
     }
+    setPaymentLoading(false);
   };
-
-  // Safe server URL without duplicate trailing slash
-  const stripeActionUrl = `${SERVER_URL.replace(
-    /\/+$/,
-    ""
-  )}/api/v1/stripe-checkout/${order?.oid || order_oid}/`;
 
   return (
     <div className="max-w-screen-4k mx-auto px-4 sm:px-6 lg:px-12 2xl:px-16 py-10">
@@ -302,34 +310,25 @@ const Checkout = () => {
                 </div>
               </div>
 
-              {/* Stripe Payment Form */}
-              <form action={stripeActionUrl} method="POST">
-                <input
-                  type="hidden"
-                  name="frontend_url"
-                  value={
-                    typeof window !== "undefined" ? window.location.origin : ""
-                  }
-                />
-                <button
-                  type="button"
-                  onClick={handlePayWithStripe}
-                  disabled={paymentLoading}
-                  className="w-full py-4 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/30 transition-all hover:scale-[1.01]"
-                >
-                  {paymentLoading ? (
-                    <>
-                      <Loader2 className="w-5 h-5 animate-spin" />
-                      <span>Redirecting to Stripe...</span>
-                    </>
-                  ) : (
-                    <>
-                      <CreditCard className="w-5 h-5" />
-                      <span>Pay With Stripe</span>
-                    </>
-                  )}
-                </button>
-              </form>
+              {/* Stripe Payment */}
+              <button
+                type="button"
+                onClick={handlePayWithStripe}
+                disabled={paymentLoading}
+                className="w-full py-4 bg-indigo-600 hover:bg-indigo-700 disabled:bg-indigo-400 text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/30 transition-all hover:scale-[1.01]"
+              >
+                {paymentLoading ? (
+                  <>
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    <span>Redirecting to Stripe...</span>
+                  </>
+                ) : (
+                  <>
+                    <CreditCard className="w-5 h-5" />
+                    <span>Pay With Stripe</span>
+                  </>
+                )}
+              </button>
 
               {/* Coupon Section */}
               <div className="pt-4 border-t border-slate-100 space-y-2">
